@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.marcos.uptime.monitor.configuration.AbstractIntegrationTest;
 import dev.marcos.uptime.monitor.dto.request.MonitorRequest;
+import dev.marcos.uptime.monitor.dto.request.MonitorUpdateRequest;
 import dev.marcos.uptime.monitor.dto.request.RegisterRequest;
 import dev.marcos.uptime.monitor.repository.MonitorRepository;
 import dev.marcos.uptime.monitor.repository.UserRepository;
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
-
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 
 @AutoConfigureMockMvc
@@ -49,6 +50,11 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
 
         var response = objectMapper.readTree(result.getResponse().getContentAsString());
         return response.get("id").asLong();
+    }
+    private void assertForbidden(MockHttpServletRequestBuilder request) throws Exception {
+        String tokenUser2 = this.registerAndLogin("User2", "1234");
+        mockMvc.perform(request.header("Authorization", "Bearer " + tokenUser2))
+                .andExpect(status().isForbidden());
     }
 
     private String registerAndLogin(String username, String password) throws Exception {
@@ -119,6 +125,14 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/monitors")
                 .header("Authorization", "Bearer " + tokenUser1))
             .andExpect(status().isForbidden());
+    }
+    @Test
+    void shouldDenyIdorOnPutMonitorById() throws Exception {
+        Long idMonitorUser1 = this.createMonitor(tokenUser1,new MonitorRequest("Name","aaaa",22));
+        MonitorUpdateRequest updateRequest = new MonitorUpdateRequest("","",22);
+        this.assertForbidden(put("/monitors/" + idMonitorUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateRequest)));
     }
 }
 
