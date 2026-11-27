@@ -16,6 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
+
+
 @AutoConfigureMockMvc
 public class MonitorControllerTest extends AbstractIntegrationTest {
 
@@ -83,9 +85,40 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
         createMonitor(tokenUser1, new MonitorRequest("Monitor2 User1", "https://google.com", 100));
         String tokenUser2 = this.registerAndLogin("user2","1234");
         mockMvc.perform(get("/monitors/" + id1)
-                .header("Authorization", "Bearer " + tokenUser2)
-                .content(objectMapper.writeValueAsString(id1)))
+                .header("Authorization", "Bearer " + tokenUser2))
                 .andExpect(status().isForbidden());
+    }
+    @Test
+    void shouldReturnMonitorById() throws Exception {
+        Long idMonitor = createMonitor(tokenUser1, new MonitorRequest("monitor","https://google.com",100));
+        mockMvc.perform(get("/monitors/" + idMonitor)
+                .header("Authorization", "Bearer " + tokenUser1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(idMonitor));
+    }
+    @Test
+    void shouldRejectInvalidToken() throws Exception {
+        mockMvc.perform(get("//monitors")
+                .header("Authorization", "Bearer invalidToken"))
+                .andExpect(status().isForbidden());
+    }
+    @Test
+    void shouldCreateMonitor() throws Exception {
+        mockMvc.perform(post("/monitors")
+                        .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new MonitorRequest("MyName","https://google.com",10))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("MyName"))
+                .andExpect(jsonPath("$.status").value("UNKNOWN"));
+
+    }
+    @Test
+    void shouldRejectTokenOfDeletedUser() throws Exception {
+        userRepository.deleteAll();
+        mockMvc.perform(get("/monitors")
+                .header("Authorization", "Bearer " + tokenUser1))
+            .andExpect(status().isForbidden());
     }
 }
 
