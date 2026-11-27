@@ -148,6 +148,11 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new PauseRequest(TimeUnit.DAY,20))));
     }
+    @Test
+    void shouldDenyIdorOnUnpauseMonitorById() throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("name", "https://google.com", 22));
+        assertForbidden(put("/monitors/" + id + "/unpause"));
+    }
 }
 
 
