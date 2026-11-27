@@ -1,5 +1,6 @@
 package dev.marcos.uptime.monitor.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -13,6 +14,8 @@ import dev.marcos.uptime.monitor.model.TimeUnit;
 import dev.marcos.uptime.monitor.repository.MonitorRepository;
 import dev.marcos.uptime.monitor.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -152,6 +155,32 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
     void shouldDenyIdorOnUnpauseMonitorById() throws Exception {
         Long id = createMonitor(tokenUser1, new MonitorRequest("name", "https://google.com", 22));
         assertForbidden(put("/monitors/" + id + "/unpause"));
+    }
+    @Test
+    void shouldUpdateMonitor() throws Exception {
+        MonitorUpdateRequest updateRequest = new MonitorUpdateRequest("Name Updated","https://google.com",22);
+        Long monitorId = createMonitor(tokenUser1,new MonitorRequest("Name","https://google.com", 30));
+        mockMvc.perform(put("/monitors/" + monitorId)
+                .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value(updateRequest.name()));
+    }
+    @ParameterizedTest
+    @CsvSource({"'',''", "'  ','  '"})
+    void shouldIgnoreBlankFieldsAndInvalidInterval(String name, String url) throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("name", "https://google.com", 300));
+        mockMvc.perform(put("/monitors/" + id)
+                .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new MonitorUpdateRequest(name, url, -5))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("name"))
+                .andExpect(jsonPath("$.url").value("https://google.com"));
+        var monitor = monitorRepository.findById(id).orElseThrow();
+        assertEquals(300, monitor.getIntervalSeconds());
+
     }
 }
 
