@@ -90,9 +90,9 @@ public class MonitorService {
         log.info("Updating monitor with id {}", id);
         Monitor monitor = getMonitorWithIDORPrevention(id);
         if (!monitor.getActive()) throw new IllegalStateException("Cannot update a inactive monitor.");
-        if (request.name() != null) monitor.setName(request.name());
-        if (request.url() != null) monitor.setUrl(request.url());
-        if (request.intervalSeconds() != null) monitor.setIntervalSeconds(request.intervalSeconds());
+        if (request.name() != null && !request.name().isBlank()) monitor.setName(request.name());
+        if (request.url() != null && !request.url().isBlank()) monitor.setUrl(request.url());
+        if (request.intervalSeconds() != null && request.intervalSeconds() > 0) monitor.setIntervalSeconds(request.intervalSeconds());
         repository.save(monitor);
         return entityToResponse(monitor);
     }
