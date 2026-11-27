@@ -7,7 +7,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.marcos.uptime.monitor.configuration.AbstractIntegrationTest;
 import dev.marcos.uptime.monitor.dto.request.MonitorRequest;
 import dev.marcos.uptime.monitor.dto.request.MonitorUpdateRequest;
+import dev.marcos.uptime.monitor.dto.request.PauseRequest;
 import dev.marcos.uptime.monitor.dto.request.RegisterRequest;
+import dev.marcos.uptime.monitor.model.TimeUnit;
 import dev.marcos.uptime.monitor.repository.MonitorRepository;
 import dev.marcos.uptime.monitor.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,6 +135,18 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
         this.assertForbidden(put("/monitors/" + idMonitorUser1)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(updateRequest)));
+    }
+    @Test
+    void shouldDenyIdorOnDeleteMonitorById() throws Exception {
+        Long monitorUser1 = this.createMonitor(tokenUser1,new MonitorRequest("name","i'm learning german rn", 22));
+        assertForbidden(delete("/monitors/" + monitorUser1));
+    }
+    @Test
+    void shouldDenyIdorOnPauseMonitorById() throws Exception {
+        Long monitorUser1 = this.createMonitor(tokenUser1,new MonitorRequest("name","i'm learning german rn", 22));
+        assertForbidden(put("/monitors/" + monitorUser1+"/pause")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new PauseRequest(TimeUnit.DAY,20))));
     }
 }
 

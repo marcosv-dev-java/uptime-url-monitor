@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -28,18 +29,21 @@ public class JwtFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         String token = this.recoverToken(request);
-        if(token != null) {
+        if (token != null) {
             var username = this.tokenService.validateToken(token);
             log.debug("Validating token");
-            log.debug("Token: {} ", token);
             log.debug("Username: {} ", username);
             if (username != null) {
-                UserDetailsImpl user = (UserDetailsImpl) repository.loadUserByUsername(username);
-                var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
-                SecurityContextHolder.getContext().setAuthentication(auth);
+                try {
+                    UserDetailsImpl user = (UserDetailsImpl) repository.loadUserByUsername(username);
+                    var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                } catch (UsernameNotFoundException e) {
+                    log.debug("Valid token but user no longer exists: {}", username);
+                }
             }
         }
-        filterChain.doFilter(request,response);
+        filterChain.doFilter(request, response);
     }
     private String recoverToken(HttpServletRequest request){
         var token = request.getHeader("Authorization");

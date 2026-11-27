@@ -42,7 +42,7 @@ public class TokenService {
                     .verify(token)
                     .getSubject();
         } catch (JWTVerificationException exception) {
-            log.debug("JWT validation failed: ", exception.getMessage());
+            log.debug("JWT validation failed: {}", exception.getMessage());
             return null;
         }
     }
