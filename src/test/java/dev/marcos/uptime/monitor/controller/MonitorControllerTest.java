@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 
@@ -216,8 +215,19 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
     }
     @Test
     void shouldUpdateEverythingInMonitor()throws Exception{
-
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Before Name","https://google.com",67));
+        MonitorUpdateRequest updateRequest = new MonitorUpdateRequest("ein neuer Name","https://github.com",60);
+        mockMvc.perform(put("/monitors/" + id)
+                .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateRequest)))
+                .andExpect(status().isOk());
+        var monitor = monitorRepository.findById(id).orElseThrow();
+        assertEquals("ein neuer Name", monitor.getName());
+        assertEquals("https://github.com", monitor.getUrl());
+        assertEquals(60, monitor.getIntervalSeconds());
     }
+
 }
 
 
