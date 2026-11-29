@@ -10,6 +10,7 @@ import dev.marcos.uptime.monitor.dto.request.MonitorRequest;
 import dev.marcos.uptime.monitor.dto.request.MonitorUpdateRequest;
 import dev.marcos.uptime.monitor.dto.request.PauseRequest;
 import dev.marcos.uptime.monitor.dto.request.RegisterRequest;
+import dev.marcos.uptime.monitor.dto.response.MonitorResponse;
 import dev.marcos.uptime.monitor.model.TimeUnit;
 import dev.marcos.uptime.monitor.repository.MonitorRepository;
 import dev.marcos.uptime.monitor.repository.UserRepository;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 
@@ -109,7 +111,7 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
     }
     @Test
     void shouldRejectInvalidToken() throws Exception {
-        mockMvc.perform(get("//monitors")
+        mockMvc.perform(get("/monitors")
                 .header("Authorization", "Bearer invalidToken"))
                 .andExpect(status().isForbidden());
     }
@@ -181,6 +183,36 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
         var monitor = monitorRepository.findById(id).orElseThrow();
         assertEquals(300, monitor.getIntervalSeconds());
 
+    }
+    @Test
+    void shouldOnlyUpdateMonitorName() throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name","Url",20));
+        MonitorUpdateRequest updateRequest = new MonitorUpdateRequest("A nice new name",null,null);
+        mockMvc.perform(put("/monitors/" + id)
+                .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("A nice new name"))
+                .andExpect(jsonPath("$.url").value("Url"));
+        assertEquals(20, monitorRepository.findById(id).orElseThrow().getIntervalSeconds());
+
+    }
+    private void deactivateMonitor(Long id) throws Exception {
+        mockMvc.perform(delete("/monitors/" + id)
+                        .header("Authorization", "Bearer " + tokenUser1))
+                .andExpect(status().isOk());
+    }
+    @Test
+    void shouldNotUpdateInactiveMonitor() throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name","Url",20));
+        deactivateMonitor(id);
+        MonitorUpdateRequest updateRequest = new MonitorUpdateRequest("A nice new name",null,null);
+        mockMvc.perform(put("/monitors/" + id)
+                .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateRequest)))
+                .andExpect(status().isBadRequest());
     }
 }
 
