@@ -135,7 +135,7 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
     }
     @Test
     void shouldDenyIdorOnPutMonitorById() throws Exception {
-        Long idMonitorUser1 = this.createMonitor(tokenUser1,new MonitorRequest("Name","aaaa",22));
+        Long idMonitorUser1 = this.createMonitor(tokenUser1,new MonitorRequest("Name","https://google.com",22));
         MonitorUpdateRequest updateRequest = new MonitorUpdateRequest("","",22);
         this.assertForbidden(put("/monitors/" + idMonitorUser1)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -143,12 +143,12 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
     }
     @Test
     void shouldDenyIdorOnDeleteMonitorById() throws Exception {
-        Long monitorUser1 = this.createMonitor(tokenUser1,new MonitorRequest("name","i'm learning german rn", 22));
+        Long monitorUser1 = this.createMonitor(tokenUser1,new MonitorRequest("name","https://google.com", 22));
         assertForbidden(delete("/monitors/" + monitorUser1));
     }
     @Test
     void shouldDenyIdorOnPauseMonitorById() throws Exception {
-        Long monitorUser1 = this.createMonitor(tokenUser1,new MonitorRequest("name","i'm learning german rn", 22));
+        Long monitorUser1 = this.createMonitor(tokenUser1,new MonitorRequest("name","https://google.com", 22));
         assertForbidden(put("/monitors/" + monitorUser1+"/pause")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new PauseRequest(TimeUnit.DAY,20))));
@@ -186,7 +186,7 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
     }
     @Test
     void shouldOnlyUpdateMonitorName() throws Exception {
-        Long id = createMonitor(tokenUser1, new MonitorRequest("Name","Url",20));
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name","https://google.com",20));
         MonitorUpdateRequest updateRequest = new MonitorUpdateRequest("A nice new name",null,null);
         mockMvc.perform(put("/monitors/" + id)
                 .header("Authorization", "Bearer " + tokenUser1)
@@ -194,7 +194,7 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
                 .content(objectMapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("A nice new name"))
-                .andExpect(jsonPath("$.url").value("Url"));
+                .andExpect(jsonPath("$.url").value("https://google.com"));
         assertEquals(20, monitorRepository.findById(id).orElseThrow().getIntervalSeconds());
 
     }
@@ -205,7 +205,7 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
     }
     @Test
     void shouldNotUpdateInactiveMonitor() throws Exception {
-        Long id = createMonitor(tokenUser1, new MonitorRequest("Name","Url",20));
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name","https://google.com",20));
         deactivateMonitor(id);
         MonitorUpdateRequest updateRequest = new MonitorUpdateRequest("A nice new name",null,null);
         mockMvc.perform(put("/monitors/" + id)
@@ -213,6 +213,10 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isBadRequest());
+    }
+    @Test
+    void shouldUpdateEverythingInMonitor()throws Exception{
+
     }
 }
 
