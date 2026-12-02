@@ -1,6 +1,6 @@
 package dev.marcos.uptime.monitor.controller;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -10,10 +10,10 @@ import dev.marcos.uptime.monitor.dto.request.MonitorRequest;
 import dev.marcos.uptime.monitor.dto.request.MonitorUpdateRequest;
 import dev.marcos.uptime.monitor.dto.request.PauseRequest;
 import dev.marcos.uptime.monitor.dto.request.RegisterRequest;
-import dev.marcos.uptime.monitor.dto.response.MonitorResponse;
 import dev.marcos.uptime.monitor.model.TimeUnit;
 import dev.marcos.uptime.monitor.repository.MonitorRepository;
 import dev.marcos.uptime.monitor.repository.UserRepository;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -23,6 +23,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.time.Instant;
 
 
 @AutoConfigureMockMvc
@@ -56,6 +58,10 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
 
         var response = objectMapper.readTree(result.getResponse().getContentAsString());
         return response.get("id").asLong();
+    }
+    private void deactivateMonitor(String userToken, Long id) throws Exception {
+        mockMvc.perform(delete("/monitors/" + id))
+                .andExpect(status().isOk());
     }
     private void assertForbidden(MockHttpServletRequestBuilder request) throws Exception {
         String tokenUser2 = this.registerAndLogin("User2", "1234");
@@ -227,7 +233,108 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
         assertEquals("https://github.com", monitor.getUrl());
         assertEquals(60, monitor.getIntervalSeconds());
     }
+    @Test
+    void shouldDenyIdorOnUnPauseMonitorById() throws Exception {
+        Long id = createMonitor(tokenUser1,new MonitorRequest("Name", "https://github.com",10));
+        this.assertForbidden(put("/monitors/" + id  + "/unpause"));
+    }
+    @Test
+    void shouldSoftDeleteMonitor() throws Exception {
+        Long id = createMonitor(tokenUser1,new MonitorRequest("Name", "https://github.com",10));
+        mockMvc.perform(delete("/monitors/" + id)
+                .header("Authorization", "Bearer " + tokenUser1))
+                .andExpect(status().isOk());
+        Assertions.assertEquals(false, monitorRepository.findById(id).orElseThrow().getActive());
+    }
+    @Test
+    void shouldNotFoundANonExistenceId_DELETE() throws Exception {
+        mockMvc.perform(delete("/monitors/" + 5)
+                .header("Authorization", "Bearer " + tokenUser1))
+                .andExpect(status().isNotFound());
+    }
+    @Test
+    void shouldPauseMonitorSuccessfully() throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name", "https://github.com",10));
+        PauseRequest pauseRequest = new PauseRequest(TimeUnit.HOUR, 30);
+        mockMvc.perform(put("/monitors/" + id + "/pause")
+                .header("Authorization", "Bearer " + tokenUser1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(pauseRequest)))
+    .andExpect(status().isNoContent());
+        assertTrue(monitorRepository.findById(id).orElseThrow().getPausedUntil().isAfter(Instant.now()));
 
+    }
+    @Test
+    void shouldThrowBadRequestWithInvalidBody_PAUSE() throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name", "https://github.com",10));
+        PauseRequest request =  new PauseRequest(null, null);
+        mockMvc.perform(put("/monitors/" + id + "/pause")
+                .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+    @Test
+    void shouldDoesNotPauseAInactiveMonitor() throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name", "https://github.com",10));
+        mockMvc.perform(delete("/monitors/" + id)
+                .header("Authorization", "Bearer " + tokenUser1))
+                .andExpect(status().isOk());
+        var monitor = monitorRepository.findById(id).orElseThrow();
+        Assertions.assertFalse(monitor.getActive());
+        PauseRequest pauseRequest = new PauseRequest(TimeUnit.HOUR, 30);
+        mockMvc.perform(put("/monitors/" + id + "/pause")
+                .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(pauseRequest)))
+                .andExpect(status().isBadRequest());
+    }
+    @Test
+    void shouldUnPauseMonitorSuccessfully() throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name", "https://github.com",10));
+        PauseRequest pauseRequest = new PauseRequest(TimeUnit.HOUR, 30);
+        mockMvc.perform(put("/monitors/" + id + "/pause")
+                .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(pauseRequest)))
+                .andExpect(status().isNoContent());
+        assertTrue(monitorRepository.findById(id).orElseThrow().getPausedUntil().isAfter(Instant.now()));
+        mockMvc.perform(put("/monitors/" + id + "/unpause")
+                .header("Authorization", "Bearer " + tokenUser1))
+                .andExpect(status().isNoContent());
+        assertNull(monitorRepository.findById(id).orElseThrow().getPausedUntil());
+
+    }
+    @Test
+    void shouldNotCreateMonitorWithInvalidBody() throws Exception {
+        MonitorRequest request = new MonitorRequest(null, null,10);
+        mockMvc.perform(post("/monitors")
+                .header("Authorization", "Bearer " + tokenUser1)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+    @Test
+    void shouldListInactivatedMonitors() throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name", "https://github.com",10));
+        createMonitor(tokenUser1, new MonitorRequest("Another name", "https://google.com",10));
+        deactivateMonitor(id);
+        mockMvc.perform(get("/monitors/inactive")
+                .header("Authorization", "Bearer " + tokenUser1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(id));
+    }
+    @Test
+    void shouldDenyIdorOnGetInactiveMonitor() throws Exception {
+        Long id = createMonitor(tokenUser1, new MonitorRequest("Name", "https://github.com",10));
+        deactivateMonitor(id);
+        String token = registerAndLogin("Pedro", "123");
+        mockMvc.perform(get("/monitors/inactive")
+                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());;
+    }
 }
 
 
