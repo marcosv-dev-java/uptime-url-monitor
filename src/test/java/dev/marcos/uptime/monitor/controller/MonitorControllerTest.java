@@ -326,14 +326,14 @@ public class MonitorControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$[0].id").value(id));
     }
     @Test
-    void shouldDenyIdorOnGetInactiveMonitor() throws Exception {
+    void shouldNotListInactiveMonitorsOfOtherUsers() throws Exception {
         Long id = createMonitor(tokenUser1, new MonitorRequest("Name", "https://github.com",10));
         deactivateMonitor(id);
         String token = registerAndLogin("Pedro", "123");
         mockMvc.perform(get("/monitors/inactive")
                 .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());;
+                .andExpect(jsonPath("$").isEmpty());
     }
 }
 
