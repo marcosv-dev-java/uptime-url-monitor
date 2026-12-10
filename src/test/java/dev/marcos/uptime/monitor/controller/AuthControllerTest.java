@@ -10,6 +10,9 @@ import dev.marcos.uptime.monitor.model.User;
 import dev.marcos.uptime.monitor.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -89,5 +93,25 @@ public class AuthControllerTest extends AbstractIntegrationTest {
         assertThatThrownBy(() ->
                 userRepository.saveAndFlush(new User("dup", "hash2", Role.USER)))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+    @ParameterizedTest
+    @MethodSource("invalidRequests")
+    void shouldRejectInvalidRegister(RegisterRequest request) throws Exception {
+        mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+
+        assertThat(userRepository.findAll()).isEmpty();
+    }
+
+    static Stream<RegisterRequest> invalidRequests() {
+        return Stream.of(
+                new RegisterRequest("", "123"),
+                new RegisterRequest("   ", "123"),
+                new RegisterRequest(null, "123"),
+                new RegisterRequest("user", ""),
+                new RegisterRequest("user", null)
+        );
     }
 }
