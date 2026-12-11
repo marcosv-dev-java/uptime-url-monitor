@@ -2,8 +2,10 @@ package dev.marcos.uptime.monitor.controller;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.marcos.uptime.monitor.config.TokenService;
 import dev.marcos.uptime.monitor.configuration.AbstractIntegrationTest;
 
+import dev.marcos.uptime.monitor.dto.request.LoginRequest;
 import dev.marcos.uptime.monitor.dto.request.RegisterRequest;
 import dev.marcos.uptime.monitor.model.Role;
 import dev.marcos.uptime.monitor.model.User;
@@ -11,7 +13,6 @@ import dev.marcos.uptime.monitor.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -40,17 +41,18 @@ public class AuthControllerTest extends AbstractIntegrationTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    TokenService tokenService;
     @BeforeEach
     void setUp() {
         userRepository.deleteAll();
     }
-    private String registerUser(RegisterRequest request) throws Exception {
-         return mockMvc.perform(post("/auth/register")
+    private void registerUser(RegisterRequest request) throws Exception {
+         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.token").isNotEmpty())
-                .andReturn().getResponse().getContentAsString();
+                .andExpect(jsonPath("$.token").isNotEmpty());
     }
 
     @Test
@@ -113,5 +115,22 @@ public class AuthControllerTest extends AbstractIntegrationTest {
                 new RegisterRequest("user", ""),
                 new RegisterRequest("user", null)
         );
+    }
+    @Test
+    void shouldLoginSuccessfully() throws Exception {
+        RegisterRequest registerRequest = new RegisterRequest("roberto","1234");
+        registerUser(registerRequest);
+
+        String token = mockMvc.perform(post("/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest(registerRequest.username(),registerRequest.password()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+
+        token = objectMapper.readTree(token).get("token").asText();
+
+        assertThat(tokenService.validateToken(token)).isEqualTo(registerRequest.username());
+
     }
 }
